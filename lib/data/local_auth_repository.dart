@@ -3,17 +3,19 @@ import 'dart:convert';
 import 'package:lab_01/domain/entities/app_user.dart';
 import 'package:lab_01/domain/exceptions/auth_exception.dart';
 import 'package:lab_01/domain/repositories/auth_repository.dart';
+import 'package:lab_01/domain/repositories/session_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Stores the users on the device with shared_preferences.
+/// Stores the users with shared_preferences and the session in a
+/// separate (secure) session storage.
 class LocalAuthRepository implements IAuthRepository {
   /// Creates the repository.
-  LocalAuthRepository(this._prefs);
+  LocalAuthRepository(this._prefs, this._sessions);
 
   static const String _usersKey = 'users';
-  static const String _sessionKey = 'session_email';
 
   final SharedPreferencesAsync _prefs;
+  final ISessionStorage _sessions;
 
   @override
   Future<AppUser> register({
@@ -32,7 +34,7 @@ class LocalAuthRepository implements IAuthRepository {
       'password': password,
     });
     await _prefs.setString(_usersKey, jsonEncode(users));
-    await _prefs.setString(_sessionKey, login);
+    await _sessions.save(login);
     return AppUser(name: name.trim(), email: login);
   }
 
@@ -45,7 +47,7 @@ class LocalAuthRepository implements IAuthRepository {
     final List<Map<String, dynamic>> users = await _readUsers();
     for (final Map<String, dynamic> user in users) {
       if (user['email'] == login && user['password'] == password) {
-        await _prefs.setString(_sessionKey, login);
+        await _sessions.save(login);
         return _toUser(user);
       }
     }
@@ -54,7 +56,7 @@ class LocalAuthRepository implements IAuthRepository {
 
   @override
   Future<AppUser?> currentUser() async {
-    final String? login = await _prefs.getString(_sessionKey);
+    final String? login = await _sessions.read();
     if (login == null) {
       return null;
     }
@@ -68,7 +70,7 @@ class LocalAuthRepository implements IAuthRepository {
   }
 
   @override
-  Future<void> logout() => _prefs.remove(_sessionKey);
+  Future<void> logout() => _sessions.clear();
 
   Future<List<Map<String, dynamic>>> _readUsers() async {
     final String? raw = await _prefs.getString(_usersKey);
