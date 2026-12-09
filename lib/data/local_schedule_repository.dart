@@ -49,9 +49,7 @@ class LocalScheduleRepository implements IScheduleRepository {
   @override
   Future<void> delete(String id) async {
     final List<FeedingSchedule> items = await getAll();
-    await _save(
-      items.where((FeedingSchedule item) => item.id != id).toList(),
-    );
+    await _save(items.where((FeedingSchedule item) => item.id != id).toList());
   }
 
   Future<void> _save(List<FeedingSchedule> items) {

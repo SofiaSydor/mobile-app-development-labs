@@ -34,11 +34,7 @@ class AuthLayout extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppSpacing.medium,
                 children: <Widget>[
-                  Icon(
-                    Icons.pets,
-                    size: 64,
-                    color: theme.colorScheme.primary,
-                  ),
+                  Icon(Icons.pets, size: 64, color: theme.colorScheme.primary),
                   Text(
                     title,
                     textAlign: TextAlign.center,

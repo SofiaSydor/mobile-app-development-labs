@@ -3,11 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// Limits the content width, so it looks good on a tablet too.
 class ResponsiveBody extends StatelessWidget {
   /// Creates the wrapper.
-  const ResponsiveBody({
-    required this.child,
-    this.maxWidth = 600,
-    super.key,
-  });
+  const ResponsiveBody({required this.child, this.maxWidth = 600, super.key});
 
   /// Content of the screen.
   final Widget child;

@@ -17,9 +17,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final SharedPreferencesAsync prefs = SharedPreferencesAsync();
   final IAuthRepository authRepository = LocalAuthRepository(prefs);
-  final IScheduleRepository scheduleRepository = LocalScheduleRepository(
-    prefs,
-  );
+  final IScheduleRepository scheduleRepository = LocalScheduleRepository(prefs);
   final AppUser? user = await authRepository.currentUser();
   runApp(
     MyApp(

@@ -21,8 +21,8 @@ class ResponsiveWrap extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         const double gap = AppSpacing.medium;
-        final int fit =
-            ((constraints.maxWidth + gap) / (minItemWidth + gap)).floor();
+        final int fit = ((constraints.maxWidth + gap) / (minItemWidth + gap))
+            .floor();
         final int columns = fit < 1 ? 1 : fit;
         final double itemWidth =
             (constraints.maxWidth - gap * (columns - 1)) / columns;
