@@ -2,6 +2,7 @@ import 'package:lab_01/core/app_routes.dart';
 import 'package:lab_01/core/theme/app_theme.dart';
 import 'package:lab_01/domain/exceptions/auth_exception.dart';
 import 'package:lab_01/domain/repositories/auth_repository.dart';
+import 'package:lab_01/domain/services/network_service.dart';
 import 'package:lab_01/domain/validators/validators.dart';
 import 'package:lab_01/features/common/app_message.dart';
 import 'package:lab_01/features/common/app_text_field.dart';
@@ -12,10 +13,17 @@ import 'package:material_ui/material_ui.dart';
 /// Login screen: checks the form and asks the repository to sign in.
 class LoginScreen extends StatefulWidget {
   /// Creates the screen.
-  const LoginScreen({required this.authRepository, super.key});
+  const LoginScreen({
+    required this.authRepository,
+    required this.networkService,
+    super.key,
+  });
 
   /// Contract for authorization, the screen does not know the storage.
   final IAuthRepository authRepository;
+
+  /// Contract for the network state, used to block the login offline.
+  final INetworkService networkService;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -39,6 +47,18 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     setState(() => _isLoading = true);
+    final bool isOnline = await widget.networkService.isOnline();
+    if (!mounted) {
+      return;
+    }
+    if (!isOnline) {
+      setState(() => _isLoading = false);
+      showAppMessage(
+        context,
+        'Немає підключення до інтернету. Вхід неможливий.',
+      );
+      return;
+    }
     try {
       await widget.authRepository.login(
         email: _email.text,

@@ -2,6 +2,9 @@ import 'package:lab_01/core/app_routes.dart';
 import 'package:lab_01/core/theme/app_theme.dart';
 import 'package:lab_01/domain/entities/app_user.dart';
 import 'package:lab_01/domain/repositories/auth_repository.dart';
+import 'package:lab_01/domain/services/network_service.dart';
+import 'package:lab_01/features/common/confirm_dialog.dart';
+import 'package:lab_01/features/common/network_banner.dart';
 import 'package:lab_01/features/common/primary_button.dart';
 import 'package:lab_01/features/common/profile_header.dart';
 import 'package:lab_01/features/common/responsive_body.dart';
@@ -11,10 +14,17 @@ import 'package:material_ui/material_ui.dart';
 /// Profile of the signed-in user with a list of settings.
 class UserProfileScreen extends StatefulWidget {
   /// Creates the screen.
-  const UserProfileScreen({required this.authRepository, super.key});
+  const UserProfileScreen({
+    required this.authRepository,
+    required this.networkService,
+    super.key,
+  });
 
   /// Contract for authorization, the screen does not know the storage.
   final IAuthRepository authRepository;
+
+  /// Contract for the network state, used by the warning bar.
+  final INetworkService networkService;
 
   @override
   State<UserProfileScreen> createState() => _UserProfileScreenState();
@@ -38,6 +48,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _logout() async {
+    final bool confirmed = await confirmLogout(context);
+    if (!confirmed || !mounted) {
+      return;
+    }
     await widget.authRepository.logout();
     if (!mounted) {
       return;
@@ -50,9 +64,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final AppUser? user = _user;
     return Scaffold(
       appBar: AppBar(title: const Text('Профіль')),
-      body: user == null
-          ? const Center(child: CircularProgressIndicator())
-          : ResponsiveBody(child: _buildContent(user)),
+      body: NetworkBanner(
+        networkService: widget.networkService,
+        child: user == null
+            ? const Center(child: CircularProgressIndicator())
+            : ResponsiveBody(child: _buildContent(user)),
+      ),
     );
   }
 

@@ -1,23 +1,40 @@
+import 'dart:async';
+
 import 'package:lab_01/core/app_routes.dart';
 import 'package:lab_01/core/theme/app_theme.dart';
 import 'package:lab_01/domain/entities/feeding_schedule.dart';
 import 'package:lab_01/domain/repositories/schedule_repository.dart';
+import 'package:lab_01/domain/services/network_service.dart';
+import 'package:lab_01/domain/services/sensor_monitor.dart';
 import 'package:lab_01/features/common/confirm_dialog.dart';
+import 'package:lab_01/features/common/network_banner.dart';
 import 'package:lab_01/features/common/responsive_body.dart';
 import 'package:lab_01/features/common/responsive_wrap.dart';
 import 'package:lab_01/features/common/section_title.dart';
 import 'package:lab_01/features/dashboard/dashboard_stats.dart';
 import 'package:lab_01/features/dashboard/schedule_form_dialog.dart';
 import 'package:lab_01/features/dashboard/schedule_tile.dart';
+import 'package:lab_01/features/dashboard/sensor_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Main screen: the feeding schedule with create, edit and delete.
 class DashboardScreen extends StatefulWidget {
   /// Creates the screen.
-  const DashboardScreen({required this.scheduleRepository, super.key});
+  const DashboardScreen({
+    required this.scheduleRepository,
+    required this.networkService,
+    required this.sensorMonitor,
+    super.key,
+  });
 
   /// Contract for the schedule, the screen does not know the storage.
   final IScheduleRepository scheduleRepository;
+
+  /// Contract for the network state, used by the warning bar.
+  final INetworkService networkService;
+
+  /// Keeps the MQTT connection in line with the network state.
+  final SensorMonitor sensorMonitor;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -31,6 +48,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _load();
+    unawaited(widget.sensorMonitor.start());
+  }
+
+  @override
+  void dispose() {
+    unawaited(widget.sensorMonitor.stop());
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -91,9 +115,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Додати'),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ResponsiveBody(maxWidth: 1000, child: _buildContent()),
+      body: NetworkBanner(
+        networkService: widget.networkService,
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : ResponsiveBody(maxWidth: 1000, child: _buildContent()),
+      ),
     );
   }
 
@@ -111,6 +138,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: <Widget>[
           const SectionTitle('Показники'),
           DashboardStats(items: _items),
+          const SectionTitle('Датчик'),
+          SensorCard(monitor: widget.sensorMonitor),
           const SectionTitle('Розклад годувань'),
           if (_items.isEmpty)
             const Text('Розклад порожній. Натисніть «Додати».')
