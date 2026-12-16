@@ -1,20 +1,17 @@
 import 'dart:async';
 
 import 'package:lab_01/core/app_routes.dart';
-import 'package:lab_01/core/theme/app_theme.dart';
 import 'package:lab_01/domain/entities/feeding_schedule.dart';
+import 'package:lab_01/domain/exceptions/network_exception.dart';
 import 'package:lab_01/domain/repositories/schedule_repository.dart';
 import 'package:lab_01/domain/services/network_service.dart';
 import 'package:lab_01/domain/services/sensor_monitor.dart';
+import 'package:lab_01/features/common/app_message.dart';
+import 'package:lab_01/features/common/async_view.dart';
 import 'package:lab_01/features/common/confirm_dialog.dart';
 import 'package:lab_01/features/common/network_banner.dart';
-import 'package:lab_01/features/common/responsive_body.dart';
-import 'package:lab_01/features/common/responsive_wrap.dart';
-import 'package:lab_01/features/common/section_title.dart';
-import 'package:lab_01/features/dashboard/dashboard_stats.dart';
+import 'package:lab_01/features/dashboard/dashboard_content.dart';
 import 'package:lab_01/features/dashboard/schedule_form_dialog.dart';
-import 'package:lab_01/features/dashboard/schedule_tile.dart';
-import 'package:lab_01/features/dashboard/sensor_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Main screen: the feeding schedule with create, edit and delete.
@@ -27,7 +24,7 @@ class DashboardScreen extends StatefulWidget {
     super.key,
   });
 
-  /// Contract for the schedule, the screen does not know the storage.
+  /// Contract for the schedule, the screen does not know the source.
   final IScheduleRepository scheduleRepository;
 
   /// Contract for the network state, used by the warning bar.
@@ -41,13 +38,11 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  List<FeedingSchedule> _items = <FeedingSchedule>[];
-  bool _isLoading = true;
+  late Future<List<FeedingSchedule>> _future = _load();
 
   @override
   void initState() {
     super.initState();
-    _load();
     unawaited(widget.sensorMonitor.start());
   }
 
@@ -57,16 +52,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final List<FeedingSchedule> items = await widget.scheduleRepository
-        .getAll();
-    if (!mounted) {
+  Future<List<FeedingSchedule>> _load() => widget.scheduleRepository.getAll();
+
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    try {
+      await action();
+    } on NetworkException catch (error) {
+      if (mounted) {
+        showAppMessage(context, error.message);
+      }
       return;
     }
-    setState(() {
-      _items = items;
-      _isLoading = false;
-    });
+    if (mounted) {
+      _reload();
+    }
   }
 
   Future<void> _openForm({FeedingSchedule? initial}) async {
@@ -79,21 +84,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (result == null) {
       return;
     }
-    if (initial == null) {
-      await widget.scheduleRepository.add(result);
-    } else {
-      await widget.scheduleRepository.update(result);
-    }
-    await _load();
+    final IScheduleRepository repository = widget.scheduleRepository;
+    await _run(() {
+      return initial == null
+          ? repository.add(result)
+          : repository.update(result);
+    });
   }
 
   Future<void> _delete(FeedingSchedule item) async {
-    final bool confirmed = await confirmDelete(context, item.title);
-    if (!confirmed) {
-      return;
+    if (await confirmDelete(context, item.title)) {
+      await _run(() => widget.scheduleRepository.delete(item.id));
     }
-    await widget.scheduleRepository.delete(item.id);
-    await _load();
   }
 
   @override
@@ -117,44 +119,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: NetworkBanner(
         networkService: widget.networkService,
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : ResponsiveBody(maxWidth: 1000, child: _buildContent()),
-      ),
-    );
-  }
-
-  Widget _buildContent() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.medium,
-        AppSpacing.medium,
-        AppSpacing.medium,
-        88,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.medium,
-        children: <Widget>[
-          const SectionTitle('Показники'),
-          DashboardStats(items: _items),
-          const SectionTitle('Датчик'),
-          SensorCard(monitor: widget.sensorMonitor),
-          const SectionTitle('Розклад годувань'),
-          if (_items.isEmpty)
-            const Text('Розклад порожній. Натисніть «Додати».')
-          else
-            ResponsiveWrap(
-              children: <Widget>[
-                for (final FeedingSchedule item in _items)
-                  ScheduleTile(
-                    schedule: item,
-                    onEdit: () => _openForm(initial: item),
-                    onDelete: () => _delete(item),
-                  ),
-              ],
-            ),
-        ],
+        child: AsyncView<List<FeedingSchedule>>(
+          future: _future,
+          onRetry: _reload,
+          builder: (List<FeedingSchedule> items) {
+            return DashboardContent(
+              items: items,
+              sensorMonitor: widget.sensorMonitor,
+              onEdit: (FeedingSchedule item) => _openForm(initial: item),
+              onDelete: _delete,
+            );
+          },
+        ),
       ),
     );
   }

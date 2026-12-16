@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lab_01/app.dart';
 import 'package:lab_01/core/app_routes.dart';
 import 'package:lab_01/domain/entities/app_user.dart';
 import 'package:lab_01/domain/entities/feeding_schedule.dart';
@@ -8,7 +9,6 @@ import 'package:lab_01/domain/repositories/schedule_repository.dart';
 import 'package:lab_01/domain/services/network_service.dart';
 import 'package:lab_01/domain/services/sensor_monitor.dart';
 import 'package:lab_01/domain/services/sensor_service.dart';
-import 'package:lab_01/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// In-memory fakes: prove the UI depends on the contracts only.
