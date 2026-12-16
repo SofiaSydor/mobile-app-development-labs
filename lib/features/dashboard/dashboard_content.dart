@@ -1,6 +1,5 @@
 import 'package:lab_01/core/theme/app_theme.dart';
 import 'package:lab_01/domain/entities/feeding_schedule.dart';
-import 'package:lab_01/domain/services/sensor_monitor.dart';
 import 'package:lab_01/features/common/responsive_body.dart';
 import 'package:lab_01/features/common/responsive_wrap.dart';
 import 'package:lab_01/features/common/section_title.dart';
@@ -14,7 +13,6 @@ class DashboardContent extends StatelessWidget {
   /// Creates the content.
   const DashboardContent({
     required this.items,
-    required this.sensorMonitor,
     required this.onEdit,
     required this.onDelete,
     super.key,
@@ -22,9 +20,6 @@ class DashboardContent extends StatelessWidget {
 
   /// Records of the schedule.
   final List<FeedingSchedule> items;
-
-  /// Source of the sensor data.
-  final SensorMonitor sensorMonitor;
 
   /// Called when the user wants to edit a record.
   final ValueChanged<FeedingSchedule> onEdit;
@@ -50,7 +45,7 @@ class DashboardContent extends StatelessWidget {
             const SectionTitle('Показники'),
             DashboardStats(items: items),
             const SectionTitle('Датчик'),
-            SensorCard(monitor: sensorMonitor),
+            const SensorCard(),
             const SectionTitle('Розклад годувань'),
             if (items.isEmpty)
               const Text('Розклад порожній. Натисніть «Додати».')

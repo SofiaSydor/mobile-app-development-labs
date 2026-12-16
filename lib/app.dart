@@ -1,3 +1,4 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lab_01/core/app_routes.dart';
 import 'package:lab_01/core/theme/app_theme.dart';
 import 'package:lab_01/domain/repositories/auth_repository.dart';
@@ -8,6 +9,10 @@ import 'package:lab_01/features/auth/login_screen.dart';
 import 'package:lab_01/features/auth/registration_screen.dart';
 import 'package:lab_01/features/dashboard/dashboard_screen.dart';
 import 'package:lab_01/features/profile/user_profile_screen.dart';
+import 'package:lab_01/logic/auth/auth_cubit.dart';
+import 'package:lab_01/logic/network/network_cubit.dart';
+import 'package:lab_01/logic/schedule/schedule_cubit.dart';
+import 'package:lab_01/logic/sensor/sensor_cubit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Root widget: sets the theme and the named routes.
@@ -39,27 +44,41 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'CatFeeder',
-      theme: AppTheme.light(),
-      initialRoute: initialRoute,
-      routes: <String, WidgetBuilder>{
-        AppRoutes.login: (BuildContext context) => LoginScreen(
-          authRepository: authRepository,
-          networkService: networkService,
-        ),
-        AppRoutes.register: (BuildContext context) =>
-            RegistrationScreen(authRepository: authRepository),
-        AppRoutes.dashboard: (BuildContext context) => DashboardScreen(
-          scheduleRepository: scheduleRepository,
-          networkService: networkService,
-          sensorMonitor: sensorMonitor,
-        ),
-        AppRoutes.profile: (BuildContext context) => UserProfileScreen(
-          authRepository: authRepository,
-          networkService: networkService,
-        ),
-      },
+    return BlocProvider<NetworkCubit>(
+      create: (_) => NetworkCubit(networkService),
+      child: MaterialApp(
+        title: 'CatFeeder',
+        theme: AppTheme.light(),
+        initialRoute: initialRoute,
+        routes: <String, WidgetBuilder>{
+          AppRoutes.login: (_) => _withAuth(const LoginScreen()),
+          AppRoutes.register: (_) => _withAuth(const RegistrationScreen()),
+          AppRoutes.profile: (_) => BlocProvider<AuthCubit>(
+            create: (_) =>
+                AuthCubit(authRepository, networkService)..loadUser(),
+            child: const UserProfileScreen(),
+          ),
+          AppRoutes.dashboard: (_) => MultiBlocProvider(
+            providers: <BlocProvider<dynamic>>[
+              BlocProvider<ScheduleCubit>(
+                create: (_) => ScheduleCubit(scheduleRepository)..load(),
+              ),
+              BlocProvider<SensorCubit>(
+                lazy: false,
+                create: (_) => SensorCubit(sensorMonitor),
+              ),
+            ],
+            child: const DashboardScreen(),
+          ),
+        },
+      ),
+    );
+  }
+
+  Widget _withAuth(Widget screen) {
+    return BlocProvider<AuthCubit>(
+      create: (_) => AuthCubit(authRepository, networkService),
+      child: screen,
     );
   }
 }

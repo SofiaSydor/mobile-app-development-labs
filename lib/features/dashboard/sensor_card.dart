@@ -1,57 +1,25 @@
-import 'dart:async';
-
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lab_01/core/theme/app_theme.dart';
 import 'package:lab_01/domain/entities/sensor_reading.dart';
-import 'package:lab_01/domain/services/sensor_monitor.dart';
 import 'package:lab_01/domain/services/sensor_service.dart';
+import 'package:lab_01/logic/sensor/sensor_cubit.dart';
+import 'package:lab_01/logic/sensor/sensor_state.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Card with the last value received from the sensor through MQTT.
-class SensorCard extends StatefulWidget {
+class SensorCard extends StatelessWidget {
   /// Creates the card.
-  const SensorCard({required this.monitor, super.key});
+  const SensorCard({super.key});
 
-  /// Source of the data, the card does not know the MQTT protocol.
-  final SensorMonitor monitor;
-
-  @override
-  State<SensorCard> createState() => _SensorCardState();
-}
-
-class _SensorCardState extends State<SensorCard> {
-  StreamSubscription<SensorReading>? _readingsSubscription;
-  StreamSubscription<SensorConnectionStatus>? _statusSubscription;
-  late SensorConnectionStatus _status = widget.monitor.status;
-  SensorReading? _last;
-
-  @override
-  void initState() {
-    super.initState();
-    _readingsSubscription = widget.monitor.readings.listen(
-      (SensorReading reading) => setState(() => _last = reading),
-    );
-    _statusSubscription = widget.monitor.statuses.listen(
-      (SensorConnectionStatus status) => setState(() => _status = status),
-    );
-  }
-
-  @override
-  void dispose() {
-    unawaited(_readingsSubscription?.cancel());
-    unawaited(_statusSubscription?.cancel());
-    super.dispose();
-  }
-
-  String get _statusText {
-    return switch (_status) {
+  String _statusText(SensorConnectionStatus status) {
+    return switch (status) {
       SensorConnectionStatus.connected => 'Підключено',
       SensorConnectionStatus.connecting => 'Підключення…',
       SensorConnectionStatus.disconnected => 'Не підключено',
     };
   }
 
-  String get _valueText {
-    final SensorReading? last = _last;
+  String _valueText(SensorReading? last) {
     if (last == null) {
       return '—';
     }
@@ -61,8 +29,7 @@ class _SensorCardState extends State<SensorCard> {
         : '${temperature.toStringAsFixed(1)} °C';
   }
 
-  String get _timeText {
-    final SensorReading? last = _last;
+  String _timeText(SensorReading? last) {
     if (last == null) {
       return 'Очікуємо дані…';
     }
@@ -74,7 +41,8 @@ class _SensorCardState extends State<SensorCard> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final bool isConnected = _status == SensorConnectionStatus.connected;
+    final SensorState state = context.watch<SensorCubit>().state;
+    final bool isConnected = state.status == SensorConnectionStatus.connected;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.medium),
@@ -87,8 +55,11 @@ class _SensorCardState extends State<SensorCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   const Text('Температура (MQTT)'),
-                  Text(_valueText, style: theme.textTheme.headlineSmall),
-                  Text(_timeText, style: theme.textTheme.bodySmall),
+                  Text(
+                    _valueText(state.last),
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                  Text(_timeText(state.last), style: theme.textTheme.bodySmall),
                 ],
               ),
             ),
@@ -98,7 +69,10 @@ class _SensorCardState extends State<SensorCard> {
                   isConnected ? Icons.cloud_done : Icons.cloud_off,
                   color: isConnected ? Colors.green : theme.colorScheme.error,
                 ),
-                Text(_statusText, style: theme.textTheme.bodySmall),
+                Text(
+                  _statusText(state.status),
+                  style: theme.textTheme.bodySmall,
+                ),
               ],
             ),
           ],

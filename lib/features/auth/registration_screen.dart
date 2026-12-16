@@ -1,21 +1,19 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lab_01/core/app_routes.dart';
 import 'package:lab_01/core/theme/app_theme.dart';
-import 'package:lab_01/domain/exceptions/auth_exception.dart';
-import 'package:lab_01/domain/repositories/auth_repository.dart';
 import 'package:lab_01/domain/validators/validators.dart';
 import 'package:lab_01/features/common/app_message.dart';
 import 'package:lab_01/features/common/app_text_field.dart';
 import 'package:lab_01/features/common/auth_layout.dart';
 import 'package:lab_01/features/common/primary_button.dart';
+import 'package:lab_01/logic/auth/auth_cubit.dart';
+import 'package:lab_01/logic/auth/auth_state.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Registration screen: checks the form and creates a new user.
 class RegistrationScreen extends StatefulWidget {
   /// Creates the screen.
-  const RegistrationScreen({required this.authRepository, super.key});
-
-  /// Contract for authorization, the screen does not know the storage.
-  final IAuthRepository authRepository;
+  const RegistrationScreen({super.key});
 
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -27,7 +25,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final TextEditingController _email = TextEditingController();
   final TextEditingController _password = TextEditingController();
   final TextEditingController _confirm = TextEditingController();
-  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -38,27 +35,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-    setState(() => _isLoading = true);
-    try {
-      await widget.authRepository.register(
-        name: _name.text,
-        email: _email.text,
-        password: _password.text,
+  void _submit() {
+    if (_formKey.currentState!.validate()) {
+      context.read<AuthCubit>().register(
+        _name.text,
+        _email.text,
+        _password.text,
       );
-      if (!mounted) {
-        return;
-      }
+    }
+  }
+
+  void _onState(BuildContext context, AuthState state) {
+    if (state is AuthSuccess) {
       AppRoutes.replaceAll(context, AppRoutes.dashboard);
-    } on AuthException catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() => _isLoading = false);
-      showAppMessage(context, error.message);
+    } else if (state is AuthFailure) {
+      showAppMessage(context, state.message);
     }
   }
 
@@ -105,10 +96,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             ],
           ),
         ),
-        PrimaryButton(
-          label: 'Зареєструватися',
-          onPressed: _submit,
-          isLoading: _isLoading,
+        BlocConsumer<AuthCubit, AuthState>(
+          listener: _onState,
+          builder: (BuildContext context, AuthState state) => PrimaryButton(
+            label: 'Зареєструватися',
+            onPressed: _submit,
+            isLoading: state is AuthLoading,
+          ),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),

@@ -1,79 +1,51 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lab_01/core/app_routes.dart';
 import 'package:lab_01/core/theme/app_theme.dart';
 import 'package:lab_01/domain/entities/app_user.dart';
-import 'package:lab_01/domain/repositories/auth_repository.dart';
-import 'package:lab_01/domain/services/network_service.dart';
 import 'package:lab_01/features/common/confirm_dialog.dart';
 import 'package:lab_01/features/common/network_banner.dart';
 import 'package:lab_01/features/common/primary_button.dart';
 import 'package:lab_01/features/common/profile_header.dart';
 import 'package:lab_01/features/common/responsive_body.dart';
 import 'package:lab_01/features/common/settings_tile.dart';
+import 'package:lab_01/logic/auth/auth_cubit.dart';
+import 'package:lab_01/logic/auth/auth_state.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Profile of the signed-in user with a list of settings.
-class UserProfileScreen extends StatefulWidget {
+class UserProfileScreen extends StatelessWidget {
   /// Creates the screen.
-  const UserProfileScreen({
-    required this.authRepository,
-    required this.networkService,
-    super.key,
-  });
+  const UserProfileScreen({super.key});
 
-  /// Contract for authorization, the screen does not know the storage.
-  final IAuthRepository authRepository;
-
-  /// Contract for the network state, used by the warning bar.
-  final INetworkService networkService;
-
-  @override
-  State<UserProfileScreen> createState() => _UserProfileScreenState();
-}
-
-class _UserProfileScreenState extends State<UserProfileScreen> {
-  AppUser? _user;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final AppUser? user = await widget.authRepository.currentUser();
-    if (!mounted) {
-      return;
+  Future<void> _logout(BuildContext context) async {
+    final AuthCubit cubit = context.read<AuthCubit>();
+    if (await confirmLogout(context)) {
+      await cubit.logout();
     }
-    setState(() => _user = user);
-  }
-
-  Future<void> _logout() async {
-    final bool confirmed = await confirmLogout(context);
-    if (!confirmed || !mounted) {
-      return;
-    }
-    await widget.authRepository.logout();
-    if (!mounted) {
-      return;
-    }
-    AppRoutes.replaceAll(context, AppRoutes.login);
   }
 
   @override
   Widget build(BuildContext context) {
-    final AppUser? user = _user;
     return Scaffold(
       appBar: AppBar(title: const Text('Профіль')),
       body: NetworkBanner(
-        networkService: widget.networkService,
-        child: user == null
-            ? const Center(child: CircularProgressIndicator())
-            : ResponsiveBody(child: _buildContent(user)),
+        child: BlocConsumer<AuthCubit, AuthState>(
+          listener: (BuildContext context, AuthState state) {
+            if (state is AuthSignedOut) {
+              AppRoutes.replaceAll(context, AppRoutes.login);
+            }
+          },
+          builder: (BuildContext context, AuthState state) {
+            return state is AuthSuccess
+                ? ResponsiveBody(child: _buildContent(context, state.user))
+                : const Center(child: CircularProgressIndicator());
+          },
+        ),
       ),
     );
   }
 
-  Widget _buildContent(AppUser user) {
+  Widget _buildContent(BuildContext context, AppUser user) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.medium),
       child: Column(
@@ -107,7 +79,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ],
             ),
           ),
-          PrimaryButton(label: 'Вийти', onPressed: _logout),
+          PrimaryButton(label: 'Вийти', onPressed: () => _logout(context)),
         ],
       ),
     );
