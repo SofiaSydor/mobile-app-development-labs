@@ -1,29 +1,19 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lab_01/core/app_routes.dart';
 import 'package:lab_01/core/theme/app_theme.dart';
-import 'package:lab_01/domain/exceptions/auth_exception.dart';
-import 'package:lab_01/domain/repositories/auth_repository.dart';
-import 'package:lab_01/domain/services/network_service.dart';
 import 'package:lab_01/domain/validators/validators.dart';
 import 'package:lab_01/features/common/app_message.dart';
 import 'package:lab_01/features/common/app_text_field.dart';
 import 'package:lab_01/features/common/auth_layout.dart';
 import 'package:lab_01/features/common/primary_button.dart';
+import 'package:lab_01/logic/auth/auth_cubit.dart';
+import 'package:lab_01/logic/auth/auth_state.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Login screen: checks the form and asks the repository to sign in.
 class LoginScreen extends StatefulWidget {
   /// Creates the screen.
-  const LoginScreen({
-    required this.authRepository,
-    required this.networkService,
-    super.key,
-  });
-
-  /// Contract for authorization, the screen does not know the storage.
-  final IAuthRepository authRepository;
-
-  /// Contract for the network state, used to block the login offline.
-  final INetworkService networkService;
+  const LoginScreen({super.key});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -33,7 +23,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _email = TextEditingController();
   final TextEditingController _password = TextEditingController();
-  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -42,38 +31,17 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
+  void _submit() {
+    if (_formKey.currentState!.validate()) {
+      context.read<AuthCubit>().login(_email.text, _password.text);
     }
-    setState(() => _isLoading = true);
-    final bool isOnline = await widget.networkService.isOnline();
-    if (!mounted) {
-      return;
-    }
-    if (!isOnline) {
-      setState(() => _isLoading = false);
-      showAppMessage(
-        context,
-        'Немає підключення до інтернету. Вхід неможливий.',
-      );
-      return;
-    }
-    try {
-      await widget.authRepository.login(
-        email: _email.text,
-        password: _password.text,
-      );
-      if (!mounted) {
-        return;
-      }
+  }
+
+  void _onState(BuildContext context, AuthState state) {
+    if (state is AuthSuccess) {
       AppRoutes.replaceAll(context, AppRoutes.dashboard);
-    } on AuthException catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() => _isLoading = false);
-      showAppMessage(context, error.message);
+    } else if (state is AuthFailure) {
+      showAppMessage(context, state.message);
     }
   }
 
@@ -106,10 +74,13 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
         ),
-        PrimaryButton(
-          label: 'Увійти',
-          onPressed: _submit,
-          isLoading: _isLoading,
+        BlocConsumer<AuthCubit, AuthState>(
+          listener: _onState,
+          builder: (BuildContext context, AuthState state) => PrimaryButton(
+            label: 'Увійти',
+            onPressed: _submit,
+            isLoading: state is AuthLoading,
+          ),
         ),
         TextButton(
           onPressed: () =>
