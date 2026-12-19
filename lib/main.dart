@@ -8,6 +8,7 @@ import 'package:lab_01/data/local_auth_repository.dart';
 import 'package:lab_01/data/mqtt_sensor_service.dart';
 import 'package:lab_01/data/network/api_client.dart';
 import 'package:lab_01/data/offline_first_schedule_repository.dart';
+import 'package:lab_01/data/plugin_flashlight_service.dart';
 import 'package:lab_01/data/prefs_schedule_cache.dart';
 import 'package:lab_01/data/remote_schedule_repository.dart';
 import 'package:lab_01/data/secure_session_storage.dart';
@@ -52,6 +53,7 @@ Future<void> main() async {
   final AppUser? user = await authRepository.currentUser();
   runApp(
     MyApp(
+      flashlightService: const PluginFlashlightService(),
       authRepository: authRepository,
       scheduleRepository: scheduleRepository,
       networkService: networkService,
