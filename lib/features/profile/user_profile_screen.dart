@@ -8,6 +8,7 @@ import 'package:lab_01/features/common/primary_button.dart';
 import 'package:lab_01/features/common/profile_header.dart';
 import 'package:lab_01/features/common/responsive_body.dart';
 import 'package:lab_01/features/common/settings_tile.dart';
+import 'package:lab_01/features/profile/flashlight_easter_egg.dart';
 import 'package:lab_01/logic/auth/auth_cubit.dart';
 import 'package:lab_01/logic/auth/auth_state.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +53,9 @@ class UserProfileScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.medium,
         children: <Widget>[
-          ProfileHeader(name: user.name, email: user.email),
+          FlashlightEasterEgg(
+            child: ProfileHeader(name: user.name, email: user.email),
+          ),
           Card(
             child: Column(
               children: <Widget>[

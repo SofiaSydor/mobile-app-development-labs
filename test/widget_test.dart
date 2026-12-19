@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_01/app.dart';
 import 'package:lab_01/core/app_routes.dart';
+import 'package:lab_01/data/plugin_flashlight_service.dart';
 import 'package:lab_01/domain/entities/app_user.dart';
 import 'package:lab_01/domain/entities/feeding_schedule.dart';
 import 'package:lab_01/domain/entities/sensor_reading.dart';
@@ -83,6 +84,7 @@ class _FakeSensorService implements ISensorService {
 Widget _buildApp({required bool online}) {
   final INetworkService network = _FakeNetworkService(online: online);
   return MyApp(
+    flashlightService: const PluginFlashlightService(),
     authRepository: _FakeAuthRepository(),
     scheduleRepository: _FakeScheduleRepository(),
     networkService: network,
